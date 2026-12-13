@@ -1,16 +1,8 @@
 # Prompt log
 
-A selection of 28 prompts that shaped the design and the code, in the order I sent them, grouped by stage. It is not every message; `SUBMISSION.md` says what is left out and why.
+A selection of 28 prompts, in the order I sent them. `[…]` marks a cut. Prompts 25–28 were spoken, so filler words are removed. Exact times weren't recorded for most entries.
 
-- **Chat 1** was discovery: the brief, the interview, the rules and the gray areas.
-- **Chat 2** was the architecture, the design docs, the code and the tests. For the final review on 2026-12-13 I worked by voice.
-- Wording is as I typed or said it, typos included. `[…]` marks a cut, such as a long paste from the brief.
-- Spoken prompts were transcribed automatically, so filler words are removed and mis-heard words fixed.
-- I used a chat UI, which doesn't read `AGENTS.md`, so I copied these from the chat history afterwards. Exact times weren't recorded for most entries.
-
-## Discovery: the brief, the rules and the edge cases
-
-### 1. chat 1, 2026-12, time not recorded
+## 1. 2026-12, time not recorded
 
 **Prompt:**
 
@@ -18,7 +10,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Summarized the brief: what to hand in, what is really graded (fail closed, run every rule, versioning, audit trail), what to learn first, which slice to build, and how to prepare for the video questions.
 
-### 2. chat 1, 2026-12, time not recorded
+## 2. 2026-12, time not recorded
 
 **Prompt:**
 
@@ -26,7 +18,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Agreed it's a gray area; laid out approve vs refer and suggested writing it up as an open question.
 
-### 3. chat 1, 2026-12, time not recorded
+## 3. 2026-12, time not recorded
 
 **Prompt:**
 
@@ -59,7 +51,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Drew participant, questionnaire and submit flowcharts, and listed edge cases, gray areas, assumptions and recommended next steps.
 
-### 4. chat 1, 2026-12, time not recorded
+## 4. 2026-12, time not recorded
 
 **Prompt:**
 
@@ -67,7 +59,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** A blank required follow-up blocks submit; 'don't know' refers only when a rule needs that answer. Suggested not offering 'don't know' for tobacco frequency.
 
-### 5. chat 1, 2026-12, time not recorded
+## 5. 2026-12, time not recorded
 
 **Prompt:**
 
@@ -75,7 +67,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Explained why drawing every path isn't practical (about 1,400), drew one chart per rule plus how results combine, and listed eight example applicants to trace end to end.
 
-### 6. chat 1, 2026-12, time not recorded
+## 6. 2026-12, time not recorded
 
 **Prompt:**
 
@@ -89,7 +81,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Yes: one server-side applicable_questions() drives what is shown, checked and recorded; submit refuses missing answers; every rule must have a result before the save.
 
-### 7. chat 1, 2026-12, time not recorded
+## 7. 2026-12, time not recorded
 
 **Prompt:**
 
@@ -97,7 +89,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Agreed: dropped answer history; one draft answer per question, overwritten in place, frozen at submit.
 
-### 8. chat 1, 2026-12, time not recorded
+## 8. 2026-12, time not recorded
 
 **Prompt:**
 
@@ -105,7 +97,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Clarified: the current answer is autosaved on every change so applicants can resume; only old versions of an answer are not kept.
 
-### 9. chat 1, 2026-12, time not recorded
+## 9. 2026-12, time not recorded
 
 **Prompt:**
 
@@ -113,9 +105,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Agreed, with a confirm screen and a final, locked knockout; remaining rules recorded as SKIPPED; unknown cancer date is not a knockout.
 
-## Architecture, versioning and data model
-
-### 10. chat 2, about 2026-12-11T19:25:00Z
+## 10. 2026-12-11T19:25:00Z (approximate)
 
 **Prompt:**
 
@@ -138,7 +128,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Reviewed my first architecture diagram against the brief: the shape is right, but the data contracts were missing. Checked which of the four video questions it answers, and listed what to clarify with product and what a solution architect should ask.
 
-### 11. chat 2, about 2026-12-11T20:31:00Z
+## 11. 2026-12-11T20:31:00Z (approximate)
 
 **Prompt:**
 
@@ -146,7 +136,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Explained that pinning each session to its start version means there's nothing to carry over, and how to handle an urgent fix by retiring.
 
-### 12. chat 2, about 2026-12-11T22:56:00Z
+## 12. 2026-12-11T22:56:00Z (approximate)
 
 **Prompt:**
 
@@ -159,9 +149,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Wrote schema.sql (PostgreSQL DDL with triggers enforcing the guarantees) and ran 39 break-it checks against a real PostgreSQL 16.
 
-## API and the production slice
-
-### 13. chat 2, about 2026-12-12T01:30:00Z
+## 13. 2026-12-12T01:30:00Z (approximate)
 
 **Prompt:**
 
@@ -169,7 +157,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Added the applicant sequence diagram and the per-user paths diagram to api.md; noted the stub requirement for the slice.
 
-### 14. chat 2, about 2026-12-12T01:45:00Z
+## 14. 2026-12-12T01:45:00Z (approximate)
 
 **Prompt:**
 
@@ -177,7 +165,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Built the production-ready slice (the submit path: app/engine.py, app/interviews.py, docs/schema.sql), stubbed every other route in app/api.py, added templates/ with golden test applicants, wrote 194 tests, updated docs/, and filled in SUBMISSION.md and this log.
 
-### 15. chat 2, 2026-12-12 or 13, time not recorded
+## 15. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -185,7 +173,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** One call per answer is fine at this scale, and keeps the server as the one source of which questions apply.
 
-### 16. chat 2, 2026-12-12 or 13, time not recorded
+## 16. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -193,9 +181,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Answered each plainly. No code change.
 
-## Learning and checking the code
-
-### 17. chat 2, 2026-12-12 or 13, time not recorded
+## 17. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -203,7 +189,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Started a step-by-step tour of the code.
 
-### 18. chat 2, 2026-12-12 or 13, time not recorded
+## 18. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -211,9 +197,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Found that the template example in docs/templates.md was invalid, and proposed fixes.
 
-## Production readiness
-
-### 19. chat 2, 2026-12-12 or 13, time not recorded
+## 19. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -221,7 +205,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Defended the single service and listed the failure cases.
 
-### 20. chat 2, 2026-12-12 or 13, time not recorded
+## 20. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -229,7 +213,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Drew a production view in Excalidraw covering retries, replication and attack protection. No code changes.
 
-### 21. chat 2, 2026-12-12 or 13, time not recorded
+## 21. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -237,7 +221,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Redrew it as one simple left-to-right flow.
 
-### 22. chat 2, 2026-12-12 or 13, time not recorded
+## 22. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -245,7 +229,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Sent while the previous request was running. Added a key-decisions panel under the production view, and reported the PolicyMe findings.
 
-### 23. chat 2, 2026-12-12 or 13, time not recorded
+## 23. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -253,7 +237,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Wrote docs/openapi.yaml and checked it against all 19 routes; explained where each key decision came from and why microservices don't fit.
 
-### 24. chat 2, 2026-12-12 or 13, time not recorded
+## 24. 2026-12-12 or 13, time not recorded
 
 **Prompt:**
 
@@ -263,14 +247,12 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 >
 > [pasted sections 4–8 of the brief]
 >
-> I want clear answers for these - detailed.
+> I want clear answers for these - detailed […].
 > Also, i have already done some work on it on the md files, review it critically and say what's needed and what's not and add necessary
 
 **What I did:** Added sign-in and monitoring to the diagram; reviewed the docs for items 4–8, fixed where they disagreed with the code, and rewrote operations, rollout and open questions.
 
-## Final review, spoken
-
-### 25. chat 2, 2026-12-13, 17:35–18:07Z, spoken
+## 25. 2026-12-13T17:35Z to 18:07Z
 
 **Prompt:**
 
@@ -278,7 +260,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** No CDN was named. Added one line: static frontend files come from a CDN, and API responses are never cached there. Also added it to the diagram.
 
-### 26. chat 2, 2026-12-13T18:07Z, spoken
+## 26. 2026-12-13T18:07Z
 
 **Prompt:**
 
@@ -286,7 +268,7 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Rewrote docs/rollout.md as a plain week-by-week plan in four phases: what we do, why, and who, each week.
 
-### 27. chat 2, 2026-12-13T18:31Z, spoken
+## 27. 2026-12-13T18:31Z
 
 **Prompt:**
 
@@ -294,222 +276,10 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 
 **What I did:** Measured the calls per interview and the size of a decision record, fixed five overstated lines, replaced one overkill number, and added the architecture diagram to docs/README.md.
 
-### 28. chat 2, 2026-12-13T18:42Z, spoken
+## 28. 2026-12-13T18:42Z
 
 **Prompt:**
 
 > Yeah. Please redraw the sequence diagram around what the front end developer actually needs. Also, verify all the diagrams, except for the architecture overview because we did that.
 
 **What I did:** Redrew the API sequence diagram for frontend developers, dropped the per-user diagram, and fixed errors in the decision flow, template lifecycle, interview flow and submit path diagrams.
-
-### 29. Claude Code, 2026-12-13T20:40Z
-
-**Prompt:**
-
-> I want you to give me the list of commits that I would be needing to do on this project. Uh, Also, can you just tell me why we do have like the SVG and the PNG?
-
-**What I did:** Answered in chat, no project files changed. Proposed an ordered list of commits that groups the existing work (the folder is not a git repository yet), and explained that the PNGs are what the docs display and the SVG and Excalidraw files are the editable sources.
-
-### 30. Claude Code, 2026-12-13T20:42Z
-
-**Prompt:**
-
-> We will do it one by one. 
->
-> Let's start with the first commit. Tell me what to do
-
-**What I did:** Gave the commands for the first commit (git init, stage the starter files, commit). No project files changed apart from this log.
-
-### 31. Claude Code, 2026-12-13T20:43Z
-
-**Prompt:**
-
-> Can you check if the git is configuired in aishwarya's name?
-
-**What I did:** Checked the git name and email at every level (system, global, this repository) and reported what is set. No project files changed apart from this log.
-
-### 32. Claude Code, 2026-12-13T20:48Z
-
-**Prompt:**
-
-> Is claude.md was given? or what?
-
-**What I did:** Confirmed from README.md and the file dates that CLAUDE.md came with the starter project. No project files changed apart from this log.
-
-### 33. Claude Code, 2026-12-13T20:55Z
-
-**Prompt:**
-
-> Where did you commit? I can't see anything on my Git.
-
-**What I did:** Explained that the commit exists only in the local repository on this Mac, because no remote (such as GitHub) is connected, and gave the steps to push it. No project files changed apart from this log.
-
-### 34. Claude Code, 2026-12-13T20:56Z
-
-**Prompt:**
-
-> My own GitHub
-
-**What I did:** Gave the steps to create a private GitHub repository, connect it as the remote and push the first commit. No project files changed apart from this log.
-
-### 35. Claude Code, 2026-12-13T20:58Z
-
-**Prompt:**
-
-> Take control of my browser and create a new repository and connect to it, please.
-
-**What I did:** Used the browser to create a private, empty GitHub repository and added it as the `origin` remote of the local repository.
-
-### 36. Claude Code, 2026-12-13T21:00Z
-
-**Prompt:**
-
-> DSont' use remote one, use one on this cimputer
-
-**What I did:** Disconnected the GitHub remote, so the repository lives only on this computer. Left the empty GitHub repository in place for the user to delete if they want.
-
-### 37. Claude Code, 2026-12-13T21:02Z
-
-**Prompt:**
-
-> can you create on aish profile?
-
-**What I did:** Checked which GitHub accounts the browser is signed in to, to see whether a repository could be created under Aishwarya's GitHub profile.
-
-### 38. Claude Code, 2026-12-13T21:03Z
-
-**Prompt:**
-
-> Not on suddddy, use this compuer and use the browser here
-
-**What I did:** Opened GitHub in the app's built-in browser to check which account is signed in there.
-
-### 39. Claude Code, 2026-12-13T21:04Z
-
-**Prompt:**
-
-> SIGN IN
-
-**What I did:** Checked the built-in browser to see whether GitHub was signed in yet.
-
-### 40. Claude Code, 2026-12-13T21:05Z
-
-**Prompt:**
-
-> senior-disclosure-engine
-
-**What I did:** Checked whether GitHub was signed in yet in the built-in browser, so I could create the repository under this name.
-
-### 41. Claude Code, 2026-12-13T21:06Z
-
-**Prompt:**
-
-> No - keep it public
-
-**What I did:** Left the aish1007/senior-disclosure-engine repository public, as asked, and gave the push command and the next commit. No project files changed apart from this log.
-
-### 42. Claude Code, 2026-12-13
-
-**Prompt:**
-
-> IUsername for 'https://github.com': aish1007
-> Password for 'https://aish1007@github.com': 
-> remote: Invalid username or token. Password authentication is not supported for Git operations.
-> fatal: Authentication failed for 'https://github.com/aish1007/senior-disclosure-engine.git/'
-> aishwaryanarayanan@Aishwaryas-MacBook-Pro senior-disclosure-engine-sijayy % 
->
->
-> fix this
-
-**What I did:** Explained that GitHub rejects account passwords for git, and set up a browser-based sign-in for git so no password or token has to be typed.
-
-### 43. Claude Code, 2026-12-13T21:08Z
-
-**Prompt:**
-
-> Unable to copy the token
-
-**What I did:** Checked the token page in the browser pane and gave ways to copy the token. Did not read or record the token.
-
-### 44. Claude Code, 2026-12-13T21:13Z
-
-**Prompt:**
-
-> I pasted everyting still 403 error
-
-**What I did:** Read the terminal output to find the cause of the 403 and checked the saved git credentials.
-
-### 45. Claude Code, 2026-12-13T21:16Z
-
-**Prompt:**
-
-> tell me what permission i need
-
-**What I did:** Listed the exact GitHub token permissions needed to push, for both classic and fine-grained tokens. No project files changed apart from this log.
-
-### 46. Claude Code, 2026-12-13T21:16Z
-
-**Prompt:**
-
-> please fucking take over the browser
-
-**What I did:** Switched from tokens to an SSH key so nothing has to be copied: created an SSH key on this Mac, added its public half to the aish1007 GitHub account in the browser pane, pointed the remote at SSH and pushed.
-
-### 47. Claude Code, 2026-12-13T21:17Z
-
-**Prompt:**
-
-> Yes, delete them
-
-**What I did:** Deleted the leftover personal access tokens on the aish1007 GitHub account in the browser pane.
-
-*Correction to entry 47:* there was nothing to delete. Both the classic and the fine-grained token lists on aish1007 were already empty, so the tokens had already been removed.
-
-### 48. Claude Code, 2026-12-13T21:18Z
-
-**Prompt:**
-
-> Let
-
-**What I did:** The message looked cut off, so I asked the user to finish it. No files changed apart from this log.
-
-### 49. Claude Code, 2026-12-13T21:23Z
-
-**Prompt:**
-
-> [screenshot of the CodeSubmit assignment page: the clone command for git.codesubmit.io and a temporary password, [REDACTED]]
-> Sorry - we need to push everything over here
-
-**What I did:** Finished the remaining commits (6 to 8), then added the CodeSubmit repository as a remote and set up the push of all commits on top of the starter commit already there.
-
-### 50. Claude Code, 2026-12-13T21:27Z
-
-**Prompt:**
-
-> git fetch codesubmit
-
-**What I did:** Checked whether the fetch had run; it needs the CodeSubmit password, which only the user can type, so I asked them to run it in the terminal.
-
-### 51. Claude Code, 2026-12-13T21:29Z
-
-**Prompt:**
-
-> Actually, I'm unable to do the video. So the questions they have asked for the video, can you write it elaborately, but make sure that you don't write unwanted steps. Just keep in 4 to 5 lines for each question, and then show me
-
-**What I did:** Read the video questions in README.md and the design docs, and drafted a 4–5 line answer to each question in the chat for review.
-
-### 52. Claude Code, 2026-12-13T21:30Z
-
-**Prompt:**
-
-> Yes, add them
-
-**What I did:** Replaced the Video section of SUBMISSION.md with the written answers and a note that no video was recorded, updated the prompt-log and tools notes to include this Claude Code session, and committed the change.
-
-### 53. Claude Code, 2026-12-13T21:30Z
-
-**Prompt:**
-
-> Time spent is 6 hours
-
-**What I did:** Filled in the "Time spent" section of SUBMISSION.md with 6 hours and included it in the same commit as the video answers.
