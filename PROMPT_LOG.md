@@ -481,3 +481,35 @@ A selection of 28 prompts that shaped the design and the code, in the order I se
 > Sorry - we need to push everything over here
 
 **What I did:** Finished the remaining commits (6 to 8), then added the CodeSubmit repository as a remote and set up the push of all commits on top of the starter commit already there.
+
+### 50. Claude Code, 2026-12-13T21:27Z
+
+**Prompt:**
+
+> git fetch codesubmit
+
+**What I did:** Checked whether the fetch had run; it needs the CodeSubmit password, which only the user can type, so I asked them to run it in the terminal.
+
+### 51. Claude Code, 2026-12-13T21:29Z
+
+**Prompt:**
+
+> Actually, I'm unable to do the video. So the questions they have asked for the video, can you write it elaborately, but make sure that you don't write unwanted steps. Just keep in 4 to 5 lines for each question, and then show me
+
+**What I did:** Read the video questions in README.md and the design docs, and drafted a 4–5 line answer to each question in the chat for review.
+
+### 52. Claude Code, 2026-12-13T21:30Z
+
+**Prompt:**
+
+> Yes, add them
+
+**What I did:** Replaced the Video section of SUBMISSION.md with the written answers and a note that no video was recorded, updated the prompt-log and tools notes to include this Claude Code session, and committed the change.
+
+### 53. Claude Code, 2026-12-13T21:30Z
+
+**Prompt:**
+
+> Time spent is 6 hours
+
+**What I did:** Filled in the "Time spent" section of SUBMISSION.md with 6 hours and included it in the same commit as the video answers.

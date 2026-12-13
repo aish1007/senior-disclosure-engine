@@ -2,7 +2,7 @@
 
 ## Time spent
 
-**[Fill in: total hours, and roughly how they split between discovery, design docs, code and tests, learning the code, and the video.]**
+About 6 hours in total.
 
 ## Summary
 
@@ -97,10 +97,11 @@ I picked this slice because a defect here becomes a wrong decision or a lost ans
 
 ## How I used AI
 
-**Tools:** Claude (claude.ai), partly by voice. **[Fill in: any other tool you used.]**
+**Tools:** Claude (claude.ai), partly by voice, and Claude Code for the final git setup and these written video answers. **[Fill in: any other tool you used.]**
 
 - **Chat 1, discovery:** worked through the brief, gray areas, edge cases and the interview plan, ending in `docs/discovery.md`.
 - **Chat 2, everything else:** an architecture review, then the design docs, the schema, the code and the tests. After that I went through every function line by line, with visual walk-throughs, until I could explain each one.
+- **Claude Code, wrap-up:** planning and making the commits, pushing the repository, and writing the answers to the video questions below.
 
 **Key prompts, in order (more in `PROMPT_LOG.md`).** Quoted as I typed them, typos included. "…" marks a cut.
 
@@ -140,17 +141,57 @@ I picked this slice because a defect here becomes a wrong decision or a lost ans
 - **The tests caught two bugs in generated code.** ISO week dates like `2026-W50-5` were accepted as valid dates; that's fixed with a strict format. A broken knockout condition could crash the question list; now it counts as "not true", and the rule goes to REFER on submit.
 - **One diagram rendered 6,000 pixels wide and couldn't be read.** It was redrawn.
 
-**Is `PROMPT_LOG.md` complete?** No, on purpose. It's a selection of 28 prompts that shaped the design and the code, in order and grouped by stage, with my wording kept and long pastes cut. Left out: short follow-ups like "yes" or "?", repeated questions while I learned the code, clarifying questions whose answers didn't change the design, and small talk. I used a chat UI, which doesn't read `AGENTS.md`, so I copied them from the chat history afterwards.
+**Is `PROMPT_LOG.md` complete?** No, on purpose. It's a selection of 28 prompts that shaped the design and the code, in order and grouped by stage, with my wording kept and long pastes cut. Left out: short follow-ups like "yes" or "?", repeated questions while I learned the code, clarifying questions whose answers didn't change the design, and small talk. I used a chat UI, which doesn't read `AGENTS.md`, so I copied them from the chat history afterwards. From entry 29 on, the prompts are from Claude Code, which read `AGENTS.md` and logged every message as I sent it, with nothing left out.
 
 ## Video
 
-**[Fill in timestamps once recorded.]** Planned order:
+**I wasn't able to record the video.** In its place, here are written answers to the architecture walkthrough and the four questions from the brief. I'm happy to walk through any of it live.
 
-1. Architecture and the submit path.
-2. Every disclosure captured.
-3. Every required question answered and every rule run.
-4. The most dangerous failure.
-5. What I cut and what's next.
+### Architecture walkthrough
+
+- One Flask service and one relational database. It runs on SQLite here; the PostgreSQL schema is written and tested.
+- Questions and rules are versioned data in `templates/disclosure.json`. Each interview is pinned to the version it started on, so a new version never changes an interview already in progress.
+- The applicant path is: start, save one answer per call, submit, then read the transcript.
+- On submit, a pure `decide()` in `app/engine.py` runs every rule; it uses no database and no clock. The decision, any referral and the "decided" status are then saved in one transaction.
+- Database triggers are a second line of defence. They lock published versions, keep decisions append-only and freeze answers after submit.
+
+### 1. How does the decision record capture every disclosure that applied?
+
+- The server works out which questions applied, using `applicable_questions()` on the stored answers and the pinned template version. It never takes this from the client.
+- On submit, the decision record freezes the exact wording and options the applicant saw, every answer, every rule result, the template and engine versions, and the date used.
+- If a parent answer changes, its old follow-up answers are deleted. So a stale disclosure can never reach the decision.
+- The transcript is read from that frozen record, never from the current template. It always shows exactly what this applicant saw and said.
+
+### 2. How do you make sure every required question was answered and every rule was run?
+
+- Submit is refused while any required question that applies is still unanswered. The server re-checks this from the stored answers.
+- `decide()` runs every rule, and one rule firing never stops the others. Each rule gets a recorded result: PASS, its outcome, REFER or SKIPPED.
+- SKIPPED only appears after a knockout (age, or cancer within 5 years), when that rule's questions were never asked. The reason is saved with it.
+- Two independent checks refuse to save a decision with a missing rule result: one in Python and one in a database trigger.
+- This is proven by 19 golden test applicants, boundary tests (ages 17/18/60/61, 29 February, year-only dates) and random-input tests.
+
+### 3. What is the most dangerous failure, and how does the design deal with it?
+
+- The most dangerous failure is a silent wrong APPROVE: someone is insured who should have been declined, postponed or referred. That means real money, legal exposure and harm to the applicant.
+- The design fails closed. Rules use three values (yes, no, can't tell), and "don't know", missing data or a rule error all become REFER, never APPROVE.
+- APPROVE happens only when every rule explicitly passes. The order of precedence is DECLINE, then POSTPONE, then REFER, then APPROVE.
+- A second route to a wrong APPROVE is a rule change that is valid but wrong, such as raising the age limit from 60 to 65. The golden test cases and code review guard against it, and underwriting sign-off (CODEOWNERS) is next.
+- One known gap is flagged openly: a medical "yes" that no rule covers is approved, because I followed the brief literally. It's the top open question for the business.
+
+### 4. What did you cut, and what would you build next?
+
+- **Cut:**
+  - an authoring UI, since pull requests and CI already give review and history
+  - carrying answers over to a new version
+  - AI or keyword matching for free text; a person reads anything written
+  - real sign-in, encryption and a CI pipeline
+- Staff routes (referrals, support, explain, template admin) return 501. Each already has its role check.
+- **Next, in order:**
+  1. Real sign-in, plus "my interviews" so applicants can resume on another device.
+  2. The underwriter referral queue, because REFER cases have nowhere to go yet.
+  3. CI, CODEOWNERS and an impact report for template changes.
+  4. Explain and replay.
+  5. Encryption and retention, then move to PostgreSQL.
 
 ## Anything else
 
