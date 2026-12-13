@@ -97,7 +97,7 @@ I picked this slice because a defect here becomes a wrong decision or a lost ans
 
 ## How I used AI
 
-**Tools:** Claude (claude.ai), partly by voice, and Claude Code for the final git setup and these written video answers. **[Fill in: any other tool you used.]**
+**Tools:** Claude (claude.ai), partly by voice, and Claude Code for the final git setup and these written video answers.
 
 - **Chat 1, discovery:** worked through the brief, gray areas, edge cases and the interview plan, ending in `docs/discovery.md`.
 - **Chat 2, everything else:** an architecture review, then the design docs, the schema, the code and the tests. After that I went through every function line by line, with visual walk-throughs, until I could explain each one.

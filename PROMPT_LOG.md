@@ -283,3 +283,11 @@ A selection of 28 prompts, in the order I sent them. `[…]` marks a cut. Prompt
 > Yeah. Please redraw the sequence diagram around what the front end developer actually needs. Also, verify all the diagrams, except for the architecture overview because we did that.
 
 **What I did:** Redrew the API sequence diagram for frontend developers, dropped the per-user diagram, and fixed errors in the decision flow, template lifecycle, interview flow and submit path diagrams.
+
+## 29. 2026-12-13T22:52Z
+
+**Prompt:**
+
+> I commited everything and covered most of it? Just to be sure, is there anything i'm missing apart from video?
+
+**What I did:** Checked the repo against the brief's "Before you submit" list and deliverables, and ran `make all` and `make test` from a clean clone.
