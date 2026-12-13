@@ -1,0 +1,1005 @@
+openapi: 3.1.0
+info:
+  title: Acme Cover disclosure engine API
+  version: 1.0.0
+  description: |
+    The API a web frontend calls to run a disclosure interview from start to decision,
+    plus what underwriters, support, ops and the business get.
+
+    **Built or designed.** Each route carries `x-implemented`.
+    - `x-implemented: true`: built and tested in this repo (the applicant routes).
+    - `x-implemented: false`: designed only. In this build the route checks the caller's role, then returns `501`.
+
+    **Who is calling.** Send `X-User-Id`. This is a placeholder for real sign-in.
+    Demo users: 1 applicant, 2 underwriter, 3 support, 4 ops, 5 business (CI).
+
+    **Request id.** Send `X-Request-Id` if you have one. It is echoed in the response header
+    and in every error body. One is generated if you don't send it.
+
+    **Errors.** Every error has the same shape: see the `Error` schema.
+
+    The same API in prose, with diagrams: [api.md](api.md).
+servers:
+  - url: http://localhost:5000
+    description: Local, started with `make all`
+tags:
+  - name: Applicant
+    description: Start, answer, resume, submit, review. Built.
+  - name: Underwriter
+    description: Referred applications. Designed only.
+  - name: Support
+    description: Read-only lookups. Designed only.
+  - name: Ops
+    description: Explain and replay a decision. Designed only.
+  - name: Business
+    description: Publish and retire template versions, through CI. Designed only.
+  - name: Service
+    description: Health checks from the starter project. No sign-in.
+security:
+  - UserId: []
+
+paths:
+  /api/v1/interviews:
+    post:
+      tags: [Applicant]
+      operationId: startInterview
+      summary: Start an interview
+      description: Pins the interview to the latest published template version. Each call makes a new interview, so it is not safe to retry blindly.
+      x-implemented: true
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: The new interview, with the questions that apply now.
+          headers:
+            X-Request-Id: { $ref: '#/components/headers/X-Request-Id' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewState' }
+              examples:
+                started: { $ref: '#/components/examples/InterviewStarted' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Busy' }
+
+  /api/v1/interviews/{interview_id}:
+    parameters:
+      - $ref: '#/components/parameters/InterviewId'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags: [Applicant]
+      operationId: resumeInterview
+      summary: Resume an interview
+      description: Same shape as start, with saved answers filled in. Also works after submit, so the applicant can still view it.
+      x-implemented: true
+      responses:
+        '200':
+          description: The interview as it stands now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewState' }
+              examples:
+                oneAnswerSaved: { $ref: '#/components/examples/InterviewAfterAnswer' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/InterviewNotFound' }
+        '409': { $ref: '#/components/responses/Superseded' }
+
+  /api/v1/interviews/{interview_id}/answers/{question_id}:
+    parameters:
+      - $ref: '#/components/parameters/InterviewId'
+      - name: question_id
+        in: path
+        required: true
+        description: A question id from the interview's `questions` list.
+        schema: { type: string }
+        example: tobacco_use
+      - $ref: '#/components/parameters/RequestId'
+    put:
+      tags: [Applicant]
+      operationId: saveAnswer
+      summary: Save one answer (autosave)
+      description: |
+        Saves or replaces one answer and returns the questions that apply now.
+        - Follow-up questions appear or disappear in the response.
+        - Changing an answer deletes the follow-up answers that no longer apply.
+        - `knockout: true` means the interview has ended early. Show a confirm screen, then submit.
+        - Safe to retry: sending the same value again gives the same result.
+      x-implemented: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveAnswerRequest' }
+            examples:
+              yesNo: { summary: yes_no, value: { value: true } }
+              singleSelect: { summary: single_select, value: { value: daily } }
+              multiSelect: { summary: multi_select, value: { value: [heart attack, other] } }
+              date: { summary: date, value: { value: '1991-06-15' } }
+              partialDate: { summary: partial_date with month, value: { value: { year: 2015, month: 3 } } }
+              partialDateYearOnly: { summary: 'partial_date, year only', value: { value: { year: 2021 } } }
+              partialDateUnknown: { summary: "partial_date, don't know", value: { value: { unknown: true } } }
+              freeText: { summary: free_text, value: { value: I had knee surgery in 2019. } }
+      responses:
+        '200':
+          description: Saved. The questions that apply now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewState' }
+              examples:
+                followUpAppears: { $ref: '#/components/examples/InterviewAfterAnswer' }
+        '400':
+          description: The body is not JSON, or has no `value`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: bad_request, message: 'Send a JSON body like {"value": true}.' }
+                request_id: req-123
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No such interview (`not_found`), or no such question in this interview's version (`unknown_question`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                unknownQuestion:
+                  value:
+                    error: { code: unknown_question, message: This interview has no such question. }
+                    request_id: req-123
+        '409':
+          description: The interview can't change. `already_submitted`, or `superseded` (its version was withdrawn, so start again).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                alreadySubmitted: { $ref: '#/components/examples/AlreadySubmitted' }
+                superseded: { $ref: '#/components/examples/SupersededError' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422':
+          description: |
+            Nothing was saved.
+            - `invalid_answer`: wrong type, unknown option, future date, blank required text.
+            - `not_applicable`: the question doesn't apply given earlier answers.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidAnswer:
+                  value:
+                    error: { code: invalid_answer, message: Not a valid answer for a yes_no question., details: { question_id: tobacco_use } }
+                    request_id: req-123
+                notApplicable:
+                  value:
+                    error: { code: not_applicable, message: This question doesn't apply given your earlier answers., details: { question_id: heart_conditions } }
+                    request_id: req-123
+        '503': { $ref: '#/components/responses/Busy' }
+
+  /api/v1/interviews/{interview_id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/InterviewId'
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags: [Applicant]
+      operationId: submitInterview
+      summary: Submit and get the decision
+      description: |
+        Checks every answer again, runs every rule, and records the decision, all or nothing.
+        - No request body.
+        - Safe to retry: an interview has one decision, and a repeat returns that same decision.
+        - The applicant gets the outcome and a plain message, not the internal rule reasons.
+      x-implemented: true
+      responses:
+        '200':
+          description: The decision. Also returned when the interview was already submitted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Decision' }
+              examples:
+                refer:
+                  value: { interview_id: 4b82dfb1-5d04-4a32-93d6-bdbfa83d5acd, decision_id: 1, outcome: REFER, message: An underwriter will review your application. }
+                approve:
+                  value: { interview_id: 4b82dfb1-5d04-4a32-93d6-bdbfa83d5acd, decision_id: 2, outcome: APPROVE, message: You're approved. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/InterviewNotFound' }
+        '409': { $ref: '#/components/responses/Superseded' }
+        '422':
+          description: |
+            No decision was made.
+            - `missing_answers`: required questions that apply are unanswered. `details.missing` lists them.
+            - `invalid_answer`: a stored answer is no longer valid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                missingAnswers:
+                  value:
+                    error: { code: missing_answers, message: Some questions still need an answer., details: { missing: [dob, occupation] } }
+                    request_id: req-123
+        '503': { $ref: '#/components/responses/Busy' }
+
+  /api/v1/interviews/{interview_id}/transcript:
+    parameters:
+      - $ref: '#/components/parameters/InterviewId'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags: [Applicant]
+      operationId: getTranscript
+      summary: Review exactly what was asked and answered
+      description: Read from the frozen decision record, never from the current template, so later wording changes don't alter it.
+      x-implemented: true
+      responses:
+        '200':
+          description: The transcript.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transcript' }
+              examples:
+                transcript: { $ref: '#/components/examples/Transcript' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/InterviewNotFound' }
+        '409':
+          description: Not submitted yet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: not_submitted, message: The transcript is available after you submit. }
+                request_id: req-123
+
+  /api/v1/referrals:
+    get:
+      tags: [Underwriter]
+      operationId: listReferrals
+      summary: The referral queue
+      x-implemented: false
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, claimed, resolved], default: open }
+      responses:
+        '200':
+          description: Referrals with that status, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ReferralSummary' }
+              example:
+                - { referral_id: 55, interview_id: 4b82dfb1-5d04-4a32-93d6-bdbfa83d5acd, reasons: [R4], created_at: '2026-12-13T04:30:00.079Z' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/referrals/{referral_id}:
+    parameters:
+      - $ref: '#/components/parameters/ReferralId'
+    get:
+      tags: [Underwriter]
+      operationId: getReferral
+      summary: Everything disclosed, and why it was referred
+      x-implemented: false
+      responses:
+        '200':
+          description: The referral, the system decision with every rule result, and the disclosures.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferralDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/referrals/{referral_id}/claim:
+    parameters:
+      - $ref: '#/components/parameters/ReferralId'
+    post:
+      tags: [Underwriter]
+      operationId: claimReferral
+      summary: Take a referral
+      description: Moves it from open to claimed and assigns it to the caller.
+      x-implemented: false
+      responses:
+        '200':
+          description: Claimed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferralDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Someone else already has it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/referrals/{referral_id}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/ReferralId'
+    post:
+      tags: [Underwriter]
+      operationId: resolveReferral
+      summary: Record the underwriter's outcome
+      description: The outcome is saved on the referral. The system decision is never changed.
+      x-implemented: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveRequest' }
+            example: { final_outcome: APPROVE, notes: Heart condition is mild and controlled. }
+      responses:
+        '200':
+          description: Resolved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferralDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Not claimed by the caller, or already resolved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/support/interviews:
+    get:
+      tags: [Support]
+      operationId: supportFindInterviews
+      summary: Find an applicant's interviews
+      description: Read-only. Every call is written to the audit log.
+      x-implemented: false
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema: { type: string, format: email }
+          example: applicant@example.com
+      responses:
+        '200':
+          description: That applicant's interviews.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InterviewSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/support/interviews/{interview_id}:
+    parameters:
+      - $ref: '#/components/parameters/InterviewId'
+    get:
+      tags: [Support]
+      operationId: supportGetInterview
+      summary: The transcript the applicant sees, plus status
+      description: Read-only. Every call is written to the audit log.
+      x-implemented: false
+      responses:
+        '200':
+          description: The interview's status and, once submitted, its transcript.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportInterview' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/decisions/{decision_id}/explain:
+    parameters:
+      - $ref: '#/components/parameters/DecisionId'
+    get:
+      tags: [Ops]
+      operationId: explainDecision
+      summary: Why a decision came out the way it did
+      x-implemented: false
+      responses:
+        '200':
+          description: Versions, the date used, every rule result and the disclosures.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DecisionExplanation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/decisions/{decision_id}/replay:
+    parameters:
+      - $ref: '#/components/parameters/DecisionId'
+    post:
+      tags: [Ops]
+      operationId: replayDecision
+      summary: Run the stored answers through the rules again
+      description: Uses the stored template version, answers and date. Changes nothing. A result where `match` is false raises an alert.
+      x-implemented: false
+      responses:
+        '200':
+          description: The stored outcome next to the replayed one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReplayResult' }
+              example: { decision_id: 1, stored: REFER, replayed: REFER, match: true, template_version: 1, engine_version: 1.0.0 }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/templates:
+    get:
+      tags: [Business]
+      operationId: listTemplates
+      summary: Every template version
+      description: Open to business, underwriter, support and ops.
+      x-implemented: false
+      responses:
+        '200':
+          description: All versions, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TemplateSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+    post:
+      tags: [Business]
+      operationId: publishTemplate
+      summary: Publish a new template version
+      description: Called by CI after a template change is merged. The server checks the template and assigns the next version number. In this build the app publishes `templates/disclosure.json` when it starts.
+      x-implemented: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublishRequest' }
+      responses:
+        '201':
+          description: Published and locked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemplateSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: The template failed its checks. `details.problems` lists every problem.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/templates/{version}:
+    parameters:
+      - $ref: '#/components/parameters/TemplateVersion'
+    get:
+      tags: [Business]
+      operationId: getTemplate
+      summary: One template version, with its questions and rules
+      description: Open to business, underwriter, support and ops.
+      x-implemented: false
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemplateDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /api/v1/templates/{version}/retire:
+    parameters:
+      - $ref: '#/components/parameters/TemplateVersion'
+    post:
+      tags: [Business]
+      operationId: retireTemplate
+      summary: Retire a version
+      description: Retires the version and supersedes its unsubmitted interviews in one transaction. Those applicants start again. Decisions already made are untouched.
+      x-implemented: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RetireRequest' }
+            example: { reason: R4 used the wrong tobacco option. }
+      responses:
+        '200':
+          description: Retired.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RetireResult' }
+              example: { version: 8, status: retired, superseded_interviews: 42 }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+
+  /health:
+    get:
+      tags: [Service]
+      operationId: health
+      summary: Is the service up
+      x-implemented: true
+      security: []
+      responses:
+        '200':
+          description: Up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, env]
+                properties:
+                  status: { type: string, const: ok }
+                  env: { type: string }
+              example: { status: ok, env: development }
+
+  /database/tables:
+    get:
+      tags: [Service]
+      operationId: databaseTables
+      summary: Table names in the database
+      description: The starter project's database read example.
+      x-implemented: true
+      security: []
+      responses:
+        '200':
+          description: The user-defined tables.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tables]
+                properties:
+                  tables: { type: array, items: { type: string } }
+              example: { tables: [answers, audit_log, decisions, interviews, referrals, template_versions, users] }
+
+components:
+  securitySchemes:
+    UserId:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: Placeholder for real sign-in. In production this becomes a bearer token from the identity provider, carrying the user id and role.
+
+  parameters:
+    InterviewId:
+      name: interview_id
+      in: path
+      required: true
+      description: The id returned by start. Applicants can only use their own.
+      schema: { type: string, format: uuid }
+      example: 4b82dfb1-5d04-4a32-93d6-bdbfa83d5acd
+    ReferralId:
+      name: referral_id
+      in: path
+      required: true
+      schema: { type: integer }
+    DecisionId:
+      name: decision_id
+      in: path
+      required: true
+      schema: { type: integer }
+    TemplateVersion:
+      name: version
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: Your own id for this request, up to 100 printable characters. Echoed back and logged.
+      schema: { type: string, maxLength: 100 }
+      example: req-123
+
+  headers:
+    X-Request-Id:
+      description: The request id, yours or a generated one. Sent on every response.
+      schema: { type: string }
+
+  schemas:
+    AnswerType:
+      type: string
+      enum: [yes_no, single_select, multi_select, date, partial_date, numeric, free_text]
+
+    AnswerValue:
+      description: |
+        The shape depends on the question's `type`.
+        - `yes_no`: `true` or `false`
+        - `single_select`: one of the question's `options`
+        - `multi_select`: one or more of the `options`, no repeats
+        - `date`: `YYYY-MM-DD`, not in the future
+        - `partial_date`: `{"year": 2015, "month": 3}`, `{"year": 2015}`, or `{"unknown": true}`
+        - `numeric`: a number
+        - `free_text`: text, up to 2000 characters
+      oneOf:
+        - type: boolean
+        - type: string
+        - type: number
+        - type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string }
+        - $ref: '#/components/schemas/PartialDate'
+
+    PartialDate:
+      description: A date the applicant may only half remember.
+      oneOf:
+        - type: object
+          required: [year]
+          additionalProperties: false
+          properties:
+            year: { type: integer, minimum: 1900 }
+            month: { type: integer, minimum: 1, maximum: 12 }
+        - type: object
+          required: [unknown]
+          additionalProperties: false
+          properties:
+            unknown: { type: boolean, const: true }
+
+    Question:
+      type: object
+      required: [id, type, text, required, answer]
+      properties:
+        id: { type: string, examples: [tobacco_use] }
+        type: { $ref: '#/components/schemas/AnswerType' }
+        text: { type: string, description: The exact wording to show. }
+        required: { type: boolean, description: False only for optional questions. }
+        options:
+          type: array
+          description: Present on select questions only. The option text is also the value to send.
+          items: { type: string }
+        answer:
+          description: The saved answer, or null if there is none yet.
+          oneOf:
+            - $ref: '#/components/schemas/AnswerValue'
+            - type: 'null'
+
+    InterviewState:
+      type: object
+      required: [interview_id, template_version, status, knockout, questions]
+      properties:
+        interview_id: { type: string, format: uuid }
+        template_version: { type: integer, description: The version this interview is pinned to. It never changes. }
+        status:
+          type: string
+          enum: [in_progress, decided, superseded]
+        knockout:
+          type: boolean
+          description: True when an answer has ended the interview early. Show a confirm screen, then submit.
+        questions:
+          type: array
+          description: Every question that applies right now, in order, with saved answers. Just render it.
+          items: { $ref: '#/components/schemas/Question' }
+
+    SaveAnswerRequest:
+      type: object
+      required: [value]
+      properties:
+        value: { $ref: '#/components/schemas/AnswerValue' }
+
+    Outcome:
+      type: string
+      enum: [APPROVE, DECLINE, POSTPONE, REFER]
+
+    Decision:
+      type: object
+      required: [interview_id, decision_id, outcome, message]
+      properties:
+        interview_id: { type: string, format: uuid }
+        decision_id: { type: integer }
+        outcome: { $ref: '#/components/schemas/Outcome' }
+        message: { type: string, description: A plain sentence for the applicant. No medical detail. }
+
+    Disclosure:
+      type: object
+      required: [question_id, text_shown, answer]
+      properties:
+        question_id: { type: string }
+        text_shown: { type: string, description: The wording the applicant saw. }
+        options_shown:
+          type: array
+          description: The options the applicant saw. Select questions only.
+          items: { type: string }
+        answer:
+          description: What the applicant answered. Null for an optional question left blank.
+          oneOf:
+            - $ref: '#/components/schemas/AnswerValue'
+            - type: 'null'
+
+    Transcript:
+      type: object
+      required: [interview_id, template_version, submitted_at, disclosures, outcome]
+      properties:
+        interview_id: { type: string, format: uuid }
+        template_version: { type: integer }
+        submitted_at: { type: string, format: date-time }
+        outcome: { $ref: '#/components/schemas/Outcome' }
+        disclosures:
+          type: array
+          description: Every question that applied to this applicant, in the order asked.
+          items: { $ref: '#/components/schemas/Disclosure' }
+
+    Error:
+      type: object
+      required: [error, request_id]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: |
+                Stable and machine-readable. The frontend acts on this, not on the message.
+                `bad_request`, `unauthenticated`, `forbidden`, `not_found`, `unknown_question`,
+                `already_submitted`, `superseded`, `not_submitted`, `invalid_answer`, `not_applicable`,
+                `missing_answers`, `not_implemented`, `busy`, `internal_error`.
+            message: { type: string, description: A sentence that is safe to show. }
+            details:
+              type: object
+              description: Extra facts for some codes, such as `missing` (a list of question ids) or `question_id`.
+        request_id: { type: [string, 'null'], description: Quote this when reporting a problem. }
+
+    RuleResult:
+      type: object
+      required: [rule_id, code, result]
+      properties:
+        rule_id: { type: string, examples: [R4] }
+        code: { type: string, examples: [DAILY_TOBACCO_WITH_HEART_CONDITION] }
+        result:
+          type: string
+          enum: [PASS, DECLINE, POSTPONE, REFER, SKIPPED]
+          description: SKIPPED means the rule's questions were never asked because a knockout ended the interview.
+        basis: { type: string, description: 'Why the rule gave this result: met, not_met, unknown, error or not_reached.' }
+        reason: { type: [string, 'null'], description: The rule's plain reason when it did not pass. }
+
+    ReferralSummary:
+      type: object
+      required: [referral_id, interview_id, reasons, created_at]
+      properties:
+        referral_id: { type: integer }
+        interview_id: { type: string, format: uuid }
+        reasons: { type: array, items: { type: string }, description: Ids of the rules that referred it. }
+        created_at: { type: string, format: date-time }
+
+    ReferralDetail:
+      type: object
+      required: [referral_id, status, decision, disclosures]
+      properties:
+        referral_id: { type: integer }
+        status: { type: string, enum: [open, claimed, resolved] }
+        assigned_to: { type: [integer, 'null'], description: The underwriter who claimed it. }
+        final_outcome:
+          description: The underwriter's outcome once resolved.
+          oneOf:
+            - { type: string, enum: [APPROVE, DECLINE, POSTPONE] }
+            - { type: 'null' }
+        notes: { type: [string, 'null'] }
+        decision:
+          type: object
+          required: [outcome, template_version, rule_results]
+          properties:
+            outcome: { $ref: '#/components/schemas/Outcome' }
+            template_version: { type: integer }
+            rule_results: { type: array, items: { $ref: '#/components/schemas/RuleResult' } }
+        disclosures: { type: array, items: { $ref: '#/components/schemas/Disclosure' } }
+
+    ResolveRequest:
+      type: object
+      required: [final_outcome]
+      properties:
+        final_outcome: { type: string, enum: [APPROVE, DECLINE, POSTPONE] }
+        notes: { type: string }
+
+    InterviewSummary:
+      type: object
+      required: [interview_id, template_version, status, started_at]
+      properties:
+        interview_id: { type: string, format: uuid }
+        template_version: { type: integer }
+        status: { type: string, enum: [in_progress, decided, superseded] }
+        started_at: { type: string, format: date-time }
+        decided_at: { type: [string, 'null'], format: date-time }
+
+    SupportInterview:
+      type: object
+      required: [interview_id, status]
+      properties:
+        interview_id: { type: string, format: uuid }
+        status: { type: string, enum: [in_progress, decided, superseded] }
+        transcript:
+          description: Present once the interview is submitted.
+          $ref: '#/components/schemas/Transcript'
+
+    DecisionExplanation:
+      type: object
+      required: [decision_id, interview_id, template_version, engine_version, as_of, outcome, rule_results, disclosures]
+      properties:
+        decision_id: { type: integer }
+        interview_id: { type: string, format: uuid }
+        template_version: { type: integer }
+        engine_version: { type: string, examples: [1.0.0] }
+        as_of: { type: string, format: date, description: The date used for ages and the 5-year rule. }
+        outcome: { $ref: '#/components/schemas/Outcome' }
+        rule_results: { type: array, items: { $ref: '#/components/schemas/RuleResult' } }
+        disclosures: { type: array, items: { $ref: '#/components/schemas/Disclosure' } }
+
+    ReplayResult:
+      type: object
+      required: [decision_id, stored, replayed, match, template_version, engine_version]
+      properties:
+        decision_id: { type: integer }
+        stored: { $ref: '#/components/schemas/Outcome' }
+        replayed: { $ref: '#/components/schemas/Outcome' }
+        match: { type: boolean }
+        template_version: { type: integer }
+        engine_version: { type: string }
+
+    TemplateSummary:
+      type: object
+      required: [version, status, questions_hash, rules_hash, published_at]
+      properties:
+        version: { type: integer }
+        status: { type: string, enum: [published, retired] }
+        questions_hash: { type: string, description: SHA-256 of the questions. }
+        rules_hash: { type: string, description: SHA-256 of the rules. }
+        source_commit: { type: string }
+        published_at: { type: string, format: date-time }
+        retired_at: { type: [string, 'null'], format: date-time }
+
+    TemplateDetail:
+      allOf:
+        - $ref: '#/components/schemas/TemplateSummary'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: object
+              description: The questions and rules, in the format described in templates.md.
+              required: [questions, rules]
+              properties:
+                questions: { type: array, items: { type: object } }
+                rules: { type: array, items: { type: object } }
+
+    PublishRequest:
+      type: object
+      required: [content, source_commit]
+      properties:
+        content:
+          type: object
+          description: The whole template, questions and rules.
+          required: [questions, rules]
+        source_commit: { type: string, description: The commit the template came from. }
+
+    RetireRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }
+
+    RetireResult:
+      type: object
+      required: [version, status, superseded_interviews]
+      properties:
+        version: { type: integer }
+        status: { type: string, const: retired }
+        superseded_interviews: { type: integer, description: How many unsubmitted interviews must start again. }
+
+  responses:
+    Unauthenticated:
+      description: No `X-User-Id`, or not a known user.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: unauthenticated, message: Send X-User-Id for a known user. }
+            request_id: req-123
+    Forbidden:
+      description: Your role can't use this route, or this isn't your interview.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: forbidden, message: This isn't your interview. }
+            request_id: req-123
+    NotFound:
+      description: No such record.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InterviewNotFound:
+      description: No such interview.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: not_found, message: No such interview. }
+            request_id: req-123
+    Superseded:
+      description: This interview's template version was withdrawn. Ask the applicant to start again.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            superseded: { $ref: '#/components/examples/SupersededError' }
+    TooLarge:
+      description: The request body is over 64 KB.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotImplemented:
+      description: What this build returns today. The route is designed but not built.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: not_implemented, message: Designed in docs/api.md; not built in this submission. }
+            request_id: req-123
+    Busy:
+      description: The database was busy for too long. Nothing was saved. Safe to retry.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: busy, message: Please try again in a moment. }
+            request_id: req-123
+
+  examples:
+    InterviewStarted:
+      summary: A new interview, no answers yet (questions shortened)
+      value:
+        interview_id: 4b82dfb1-5d04-4a32-93d6-bdbfa83d5acd
+        template_version: 1
+        status: in_progress
+        knockout: false
+        questions:
+          - { id: full_name, type: free_text, text: 'What is your full name?', required: true, answer: null }
+          - { id: dob, type: date, text: 'What is your date of birth?', required: true, answer: null }
+          - { id: tobacco_use, type: yes_no, text: 'Do you currently use tobacco or nicotine products, including vaping?', required: true, answer: null }
+    InterviewAfterAnswer:
+      summary: After tobacco_use = true, the follow-up appears (questions shortened)
+      value:
+        interview_id: 4b82dfb1-5d04-4a32-93d6-bdbfa83d5acd
+        template_version: 1
+        status: in_progress
+        knockout: false
+        questions:
+          - { id: full_name, type: free_text, text: 'What is your full name?', required: true, answer: null }
+          - { id: dob, type: date, text: 'What is your date of birth?', required: true, answer: null }
+          - { id: tobacco_use, type: yes_no, text: 'Do you currently use tobacco or nicotine products, including vaping?', required: true, answer: true }
+          - { id: tobacco_freq, type: single_select, text: 'How often?', required: true, answer: null, options: [occasionally, weekly, daily] }
+    Transcript:
+      summary: A submitted interview (disclosures shortened)
+      value:
+        interview_id: 4b82dfb1-5d04-4a32-93d6-bdbfa83d5acd
+        template_version: 1
+        submitted_at: '2026-12-13T04:30:00.079Z'
+        outcome: REFER
+        disclosures:
+          - { question_id: dob, text_shown: 'What is your date of birth?', answer: '1991-06-15' }
+          - { question_id: tobacco_use, text_shown: 'Do you currently use tobacco or nicotine products, including vaping?', answer: true }
+          - { question_id: tobacco_freq, text_shown: 'How often?', answer: daily, options_shown: [occasionally, weekly, daily] }
+          - { question_id: heart_conditions, text_shown: 'Which of the following apply?', answer: [other], options_shown: [heart attack, arrhythmia, high blood pressure, other] }
+          - { question_id: cancer_date, text_shown: 'When were you most recently diagnosed?', answer: { year: 2015, month: 3 } }
+          - { question_id: anything_else, text_shown: 'Is there anything else we should know?', answer: null }
+    AlreadySubmitted:
+      value:
+        error: { code: already_submitted, message: This interview has been submitted and can't change. }
+        request_id: req-123
+    SupersededError:
+      value:
+        error: { code: superseded, message: This version of the questions was withdrawn. Please start again., details: { superseded: true } }
+        request_id: req-123
